@@ -2,8 +2,15 @@
 <html lang="pl" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kalendarz i Lista Zadań</title>
+    <meta name="theme-color" content="#141414">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Kalendarz">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23141414'/%3E%3Crect x='14' y='18' width='36' height='32' rx='6' fill='none' stroke='%234cc2ff' stroke-width='4'/%3E%3Cpath d='M22 12v10M42 12v10M14 28h36' stroke='%234cc2ff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='40' r='3.5' fill='%234cc2ff'/%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -38,6 +45,8 @@
             color: #f3f4f6;
             font-family: 'Inter', sans-serif;
             -webkit-tap-highlight-color: transparent;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
         }
         /* Custom scrollbar */
         ::-webkit-scrollbar {
@@ -468,6 +477,21 @@
                     <button onclick="syncToDrive()" class="flex-1 px-4 py-2 rounded-xl text-sm font-medium bg-bgCardHover hover:bg-[#333] border border-borderSubtle text-white transition active:scale-[0.99]">Zapisz na Dysk</button>
                 </div>
                 <p id="syncStatus" class="px-4 py-2.5 text-xs text-gray-500 leading-relaxed"></p>
+            </div>
+
+            <!-- Aplikacja na telefonie (PWA) -->
+            <h4 class="text-xs font-medium text-gray-400 mb-2 mt-5">Aplikacja na telefonie</h4>
+            <div class="rounded-xl border border-borderSubtle divide-y divide-borderSubtle overflow-hidden">
+                <button type="button" id="installPwaBtn" onclick="installPwaApp()" class="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white/5 transition hidden">
+                    <svg class="w-4 h-4 shrink-0 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span class="min-w-0">
+                        <span class="block text-sm text-gray-100">Zainstaluj jako aplikację</span>
+                        <span class="block text-xs text-gray-500 mt-0.5">Doda ikonę Kalendarza na ekranie głównym telefonu</span>
+                    </span>
+                </button>
+                <p id="pwaInstallHint" class="px-4 py-3 text-xs text-gray-400 leading-relaxed"></p>
             </div>
         </div>
     </div>
@@ -1486,6 +1510,7 @@
             document.getElementById('optAutoLock').checked = settings.autoLock;
             document.getElementById('driveSyncUrl').value = loadDriveSyncUrl();
             document.getElementById('syncStatus').textContent = '';
+            updatePwaInstallUI();
             document.getElementById('settingsModal').classList.remove('hidden');
         }
 
@@ -2531,6 +2556,73 @@
             toastTimer = setTimeout(() => {
                 toast.classList.add('translate-y-20', 'opacity-0');
             }, 3500);
+        }
+
+        // --- PWA: instalacja na telefonie i Service Worker ---
+        let deferredInstallPrompt = null;
+
+        function isStandaloneMode() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function isIosDevice() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        }
+
+        function updatePwaInstallUI() {
+            const btn = document.getElementById('installPwaBtn');
+            const hint = document.getElementById('pwaInstallHint');
+            if (!btn || !hint) return;
+
+            if (isStandaloneMode()) {
+                btn.classList.add('hidden');
+                hint.textContent = 'Aplikacja działa już w trybie zainstalowanym.';
+            } else if (deferredInstallPrompt) {
+                btn.classList.remove('hidden');
+                hint.textContent = 'Kliknij powyżej, aby dodać Kalendarz Zadań jako aplikację na ekran główny.';
+            } else if (isIosDevice()) {
+                btn.classList.add('hidden');
+                hint.textContent = 'Na iPhonie/iPadzie w Safari stuknij przycisk „Udostępnij”, a następnie „Dodaj do ekranu początkowego”.';
+            } else if (location.protocol === 'file:') {
+                btn.classList.add('hidden');
+                hint.textContent = 'Aby zainstalować jako aplikację, otwórz stronę przez HTTPS (np. GitHub Pages).';
+            } else {
+                btn.classList.add('hidden');
+                hint.textContent = 'W menu przeglądarki wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”.';
+            }
+        }
+
+        async function installPwaApp() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            try {
+                const choice = await deferredInstallPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    showToast('Dodano aplikację do ekranu głównego!', 'success');
+                }
+            } finally {
+                deferredInstallPrompt = null;
+                updatePwaInstallUI();
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updatePwaInstallUI();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updatePwaInstallUI();
+        });
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+                    console.warn('Nie udało się zarejestrować Service Workera:', err);
+                });
+            });
         }
     </script>
 </body>
