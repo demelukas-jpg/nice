@@ -86,6 +86,24 @@
         }
         .pin-input:focus { border-color: #4cc2ff; }
         .pin-input::placeholder { letter-spacing: normal; color: #6b7280; font-size: 13px; }
+        /* Swipe w kalendarzu */
+        #calendarSection {
+            touch-action: pan-y;
+            overflow: hidden;
+        }
+        #calendarGrid {
+            will-change: transform;
+        }
+        @keyframes slideInFromRight {
+            from { opacity: 0.35; transform: translateX(28px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideInFromLeft {
+            from { opacity: 0.35; transform: translateX(-28px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .calendar-slide-next { animation: slideInFromRight 0.2s ease-out; }
+        .calendar-slide-prev { animation: slideInFromLeft 0.2s ease-out; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-start py-6 px-3 sm:px-6 lg:py-10 selection:bg-accent selection:text-black">
@@ -127,7 +145,7 @@
         </header>
 
         <!-- Calendar Card (Inspired directly by screenshot) -->
-        <section class="bg-[#202020] border border-borderSubtle rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <section id="calendarSection" class="bg-[#202020] border border-borderSubtle rounded-3xl p-4 sm:p-6 shadow-2xl">
             <!-- Calendar Header: Month/Year + Navigation -->
             <div class="flex items-center justify-between mb-6 px-1">
                 <h2 id="monthYearLabel" class="text-xl sm:text-2xl font-semibold text-white capitalize tracking-tight">
@@ -218,6 +236,44 @@
             </button>
         </section>
 
+        <!-- Undated To-Do Panel -->
+        <section class="bg-bgCard border border-borderSubtle rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-5 pb-3 border-b border-borderSubtle">
+                <div>
+                    <h3 class="text-lg sm:text-xl font-semibold text-white tracking-tight">
+                        Do zrobienia
+                        <span class="text-gray-400 font-normal text-sm sm:text-base ml-1">(bez daty)</span>
+                    </h3>
+                </div>
+                <span id="undatedCountBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-white/5 text-gray-400 border border-white/10">
+                    0 zadań
+                </span>
+            </div>
+
+            <ul id="undatedTaskList" class="space-y-2.5 mb-5">
+                <!-- Undated tasks rendered dynamically -->
+            </ul>
+
+            <form id="addUndatedTaskForm" class="flex gap-2">
+                <input
+                    type="text"
+                    id="newUndatedTaskInput"
+                    placeholder="Dodaj zadanie bez daty..."
+                    autocomplete="off"
+                    class="flex-1 bg-[#141414] border border-borderSubtle focus:border-accent rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-500 outline-none transition"
+                >
+                <button
+                    type="submit"
+                    class="px-4 sm:px-5 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-black font-semibold text-sm transition active:scale-95 flex items-center gap-1.5 shrink-0"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Dodaj</span>
+                </button>
+            </form>
+        </section>
+
         <!-- Footer Info -->
         <footer class="text-center text-xs text-gray-500 pb-4">
            i porobione ;)
@@ -266,7 +322,7 @@
                 </button>
             </div>
             <p class="text-xs text-gray-400 mb-3">
-                Kluczem jest data w formacie <code class="text-accent">RRRR-MM-DD</code>. Obsługiwane są zarówno obiekty <code class="text-gray-300">{ text, done }</code>, jak i proste ciągi tekstowe. Zadania cykliczne mają dodatkowo opcjonalne pole <code class="text-gray-300">series</code> — wspólny identyfikator serii.
+                Kluczem jest data w formacie <code class="text-accent">RRRR-MM-DD</code> lub <code class="text-accent">__todo__</code> dla zadań bez daty. Obsługiwane są zarówno obiekty <code class="text-gray-300">{ text, done }</code>, jak i proste ciągi tekstowe. Zadania cykliczne mają dodatkowo pole <code class="text-gray-300">series</code>. Eksportowane pliki JSON są szyfrowane Twoim PIN-em, ale import obsługuje też niezaszyfrowane pliki w poniższym formacie.
             </p>
             <div class="relative">
                 <pre id="exampleJsonPre" class="bg-[#141414] border border-borderSubtle rounded-xl p-4 text-xs text-emerald-300 overflow-x-auto leading-relaxed">{
@@ -276,6 +332,9 @@
   ],
   "2026-12-19": [
     "proste zadanie jako tekst"
+  ],
+  "__todo__": [
+    { "text": "zadanie bez daty", "done": false }
   ]
 }</pre>
             </div>
@@ -389,7 +448,7 @@
             <!-- Synchronizacja z Dyskiem Google (Google Apps Script) -->
             <h4 class="text-xs font-medium text-gray-400 mb-2 mt-5">Synchronizacja z Dyskiem Google</h4>
             <div class="rounded-xl border border-borderSubtle divide-y divide-borderSubtle overflow-hidden">
-                <label class="flex items-center justify-between gap-4 px-4 py-3 cursor-pointer hover:bg-white/5 transition">
+                <label class="flex flex-col gap-2 px-4 py-3 hover:bg-white/5 transition">
                     <span class="min-w-0">
                         <span class="block text-sm text-gray-100">URL webhooka (Apps Script)</span>
                         <span class="block text-xs text-gray-500 mt-0.5 leading-relaxed">Adres wdrożonego skryptu, który przechowuje jeden plik JSON na Twoim Dysku Google.</span>
@@ -518,22 +577,22 @@
             <p id="lockSubtitle" class="text-xs text-gray-400 text-center mb-5">Wpisz PIN, aby odblokować zadania</p>
 
             <form id="pinForm" class="space-y-3">
-                <input type="password" id="pinInput" inputmode="numeric" autocomplete="off" placeholder="PIN" class="pin-input">
+                <input type="password" id="pinInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="PIN" class="pin-input">
                 <div id="pinConfirmWrap" class="hidden">
-                    <input type="password" id="pinConfirmInput" inputmode="numeric" autocomplete="off" placeholder="Powtórz PIN" class="pin-input">
+                    <input type="password" id="pinConfirmInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Powtórz PIN" class="pin-input">
                 </div>
                 <p id="pinError" class="text-xs text-rose-400 text-center min-h-[1rem]"></p>
                 <button type="submit" id="pinSubmitBtn" class="w-full px-4 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-black font-semibold text-sm transition active:scale-[0.99]">Odblokuj</button>
             </form>
 
             <form id="pinChangeForm" class="space-y-3 hidden">
-                <input type="password" id="pinOldInput" inputmode="numeric" autocomplete="off" placeholder="Obecny PIN" class="pin-input">
-                <input type="password" id="pinNewInput" inputmode="numeric" autocomplete="off" placeholder="Nowy PIN (4–12 cyfr)" class="pin-input">
-                <input type="password" id="pinNewConfirmInput" inputmode="numeric" autocomplete="off" placeholder="Powtórz nowy PIN" class="pin-input">
+                <input type="password" id="pinOldInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Obecny PIN" class="pin-input">
+                <input type="password" id="pinNewInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Nowy PIN (4–12 cyfr)" class="pin-input">
+                <input type="password" id="pinNewConfirmInput" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Powtórz nowy PIN" class="pin-input">
                 <p id="pinChangeError" class="text-xs text-rose-400 text-center min-h-[1rem]"></p>
                 <div class="flex gap-2">
                     <button type="button" onclick="closePinChange()" class="flex-1 px-4 py-2.5 rounded-xl text-sm text-gray-300 hover:bg-white/5 transition">Anuluj</button>
-                    <button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-black font-semibold text-sm transition">Zmień PIN</button>
+                    <button type="submit" id="pinChangeSubmitBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-accent hover:bg-accentHover text-black font-semibold text-sm transition">Zmień PIN</button>
                 </div>
             </form>
 
@@ -552,6 +611,8 @@
         const STORAGE_KEY = 'kalendarz_zadan_data_v1';
         const DRIVE_SYNC_KEY = 'kalendarz_zadan_drive_url_v1';
         const PIN_STORAGE_KEY = 'kalendarz_zadan_pin_v1';
+        const DIRTY_KEY = 'kalendarz_zadan_dirty_v1';
+        const UNDATED_KEY = '__todo__';
         const KEY_SALT = 'kalendarz-zadan-pin-derivation-v1';
         const PIN_MARKER = 'KALENDARZ_PIN_OK_V1';
         const PBKDF2_ITERATIONS = 250000;
@@ -591,11 +652,49 @@
         let selectedDate = formatDateKey(currentYear, currentMonth, today.getDate());
         let tasksData = {};
         let editingTaskId = null;
+        let editingTaskKey = null;
         let cryptoKey = null;
+        let cryptoSaltB64 = null;
+        let currentPin = null;
         let pinSetupMode = false;
         let unlocked = false;
         let listenersInstalled = false;
         let autoLockTimer = null;
+        let sessionToken = 0;
+        let localMutationSeq = 0;
+        let nextTaskSeq = 1;
+        let dragCounter = 0;
+        let suppressCalendarClickUntil = 0;
+        let pendingCalendarAnim = '';
+
+        function genTaskId() {
+            return 't' + Date.now().toString(36) + (nextTaskSeq++).toString(36) + Math.random().toString(36).slice(2, 5);
+        }
+
+        function hasDirtyLocalChanges() {
+            try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (err) { return false; }
+        }
+
+        function setDirtyLocalChanges(dirty) {
+            try {
+                if (dirty) localStorage.setItem(DIRTY_KEY, '1');
+                else localStorage.removeItem(DIRTY_KEY);
+            } catch (err) {
+                console.warn('Błąd zapisu flagi zmian lokalnych:', err);
+            }
+        }
+
+        function closeAllModals() {
+            ['settingsModal', 'recurringModal', 'seriesModal', 'driveModal', 'formatModal'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            pendingDeleteId = null;
+        }
+
+        function resetDragOverlay() {
+            dragCounter = 0;
+            document.getElementById('dropOverlay').classList.add('opacity-0', 'invisible');
+        }
 
         // --- Initialization (odblokowana przez PIN) ---
         document.addEventListener('DOMContentLoaded', () => {
@@ -610,7 +709,7 @@
         });
 
         function setupEventListeners() {
-            // Add Task Form
+            // Add Task Form (dated)
             document.getElementById('addTaskForm').addEventListener('submit', (e) => {
                 e.preventDefault();
                 const input = document.getElementById('newTaskInput');
@@ -621,6 +720,21 @@
                 input.focus();
             });
 
+            // Add Task Form (undated)
+            document.getElementById('addUndatedTaskForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('newUndatedTaskInput');
+                const text = input.value.trim();
+                if (!text) return;
+                addUndatedTask(text);
+                input.value = '';
+                input.focus();
+            });
+
+            // Delegated task list actions (no inline onclick with user/imported IDs)
+            document.getElementById('taskList').addEventListener('click', handleTaskListClick);
+            document.getElementById('undatedTaskList').addEventListener('click', handleTaskListClick);
+
             // File input upload
             document.getElementById('jsonFileInput').addEventListener('change', (e) => {
                 const file = e.target.files[0];
@@ -628,32 +742,57 @@
                 e.target.value = ''; // reset input
             });
 
-            // Drag & Drop support across the entire window
+            // Backdrop click & Escape for driveModal and formatModal
+            ['driveModal', 'formatModal', 'recurringModal', 'seriesModal'].forEach(id => {
+                const modal = document.getElementById(id);
+                modal.addEventListener('click', (e) => {
+                    if (e.target !== modal) return;
+                    if (id === 'driveModal') closeDriveModal();
+                    else if (id === 'formatModal') closeFormatModal();
+                    else if (id === 'recurringModal') closeRecurringModal();
+                    else if (id === 'seriesModal') closeSeriesModal();
+                });
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Escape') return;
+                closeDriveModal();
+                closeFormatModal();
+            });
+
+            // Calendar swipe gesture
+            setupCalendarSwipe();
+
+            // Drag & Drop support across the entire window (only when unlocked)
             const overlay = document.getElementById('dropOverlay');
-            let dragCounter = 0;
 
             window.addEventListener('dragenter', (e) => {
+                if (!unlocked) return;
                 e.preventDefault();
                 dragCounter++;
                 overlay.classList.remove('opacity-0', 'invisible');
             });
 
             window.addEventListener('dragleave', (e) => {
+                if (!unlocked) return;
                 e.preventDefault();
-                dragCounter--;
+                dragCounter = Math.max(0, dragCounter - 1);
                 if (dragCounter === 0) {
                     overlay.classList.add('opacity-0', 'invisible');
                 }
             });
 
             window.addEventListener('dragover', (e) => {
+                if (!unlocked) return;
                 e.preventDefault();
             });
 
             window.addEventListener('drop', (e) => {
+                if (!unlocked) {
+                    resetDragOverlay();
+                    return;
+                }
                 e.preventDefault();
-                dragCounter = 0;
-                overlay.classList.add('opacity-0', 'invisible');
+                resetDragOverlay();
                 const file = e.dataTransfer.files[0];
                 if (file) {
                     if (file.name.endsWith('.json') || file.type === 'application/json') {
@@ -663,6 +802,89 @@
                     }
                 }
             });
+        }
+
+        function setupCalendarSwipe() {
+            const section = document.getElementById('calendarSection');
+            const grid = document.getElementById('calendarGrid');
+            let startX = 0;
+            let startY = 0;
+            let startTime = 0;
+            let active = false;
+            let horizontal = false;
+            let lastDx = 0;
+
+            function begin(x, y) {
+                startX = x;
+                startY = y;
+                startTime = Date.now();
+                active = true;
+                horizontal = false;
+                lastDx = 0;
+                grid.style.transition = 'none';
+            }
+
+            function move(x, y) {
+                if (!active) return;
+                const dx = x - startX;
+                const dy = y - startY;
+                if (!horizontal) {
+                    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+                    if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+                        horizontal = true;
+                    } else {
+                        active = false;
+                        grid.style.transform = '';
+                        return;
+                    }
+                }
+                lastDx = dx;
+                const clamped = Math.max(-70, Math.min(70, dx * 0.45));
+                grid.style.transform = `translateX(${clamped}px)`;
+            }
+
+            function end() {
+                if (!active) return;
+                const elapsed = Date.now() - startTime;
+                const dx = lastDx;
+                const wasHorizontal = horizontal;
+                active = false;
+                horizontal = false;
+                lastDx = 0;
+                grid.style.transition = 'transform 0.16s ease-out';
+                grid.style.transform = '';
+
+                if (wasHorizontal && Math.abs(dx) >= 48 && (elapsed < 700 || Math.abs(dx) >= 90)) {
+                    suppressCalendarClickUntil = Date.now() + 280;
+                    changeMonth(dx < 0 ? 1 : -1, true);
+                }
+            }
+
+            section.addEventListener('touchstart', (e) => {
+                if (e.touches.length !== 1 || e.target.closest('button[aria-label], button[onclick]')) {
+                    if (!e.target.closest('#calendarGrid')) return;
+                }
+                begin(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+
+            section.addEventListener('touchmove', (e) => {
+                if (!active || e.touches.length !== 1) return;
+                move(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+
+            section.addEventListener('touchend', end, { passive: true });
+            section.addEventListener('touchcancel', end, { passive: true });
+
+            // Optional horizontal mouse drag on the calendar grid for desktop testing
+            grid.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                begin(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!active || e.buttons !== 1) return;
+                move(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', end);
         }
 
         // --- Szyfrowanie (Web Crypto: PBKDF2 + AES-256-GCM) ---
@@ -679,11 +901,11 @@
             return arr;
         }
 
-        async function deriveKey(pin) {
+        async function deriveKey(pin, saltBytes = new TextEncoder().encode(KEY_SALT)) {
             const enc = new TextEncoder();
             const baseKey = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
             return crypto.subtle.deriveKey(
-                { name: 'PBKDF2', salt: enc.encode(KEY_SALT), iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+                { name: 'PBKDF2', salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
                 baseKey,
                 { name: 'AES-GCM', length: 256 },
                 false,
@@ -691,10 +913,12 @@
             );
         }
 
-        async function encryptText(text, key = cryptoKey) {
+        async function encryptText(text, key = cryptoKey, saltB64 = cryptoSaltB64) {
             const iv = crypto.getRandomValues(new Uint8Array(12));
             const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
-            return { enc: true, iv: toB64(iv), data: toB64(new Uint8Array(ct)) };
+            const env = { enc: true, iv: toB64(iv), data: toB64(new Uint8Array(ct)) };
+            if (saltB64) env.salt = saltB64;
+            return env;
         }
 
         async function decryptText(ivB64, dataB64, key = cryptoKey) {
@@ -706,27 +930,51 @@
             return new TextDecoder().decode(pt);
         }
 
+        // Odszyfrowuje kopertę z dowolną solą (własną, z innego urządzenia lub starszą stałą solą)
+        async function decryptEnvelope(envelope) {
+            const envSalt = (typeof envelope.salt === 'string' && envelope.salt) ? envelope.salt : null;
+            if (cryptoKey && envSalt === cryptoSaltB64) {
+                return decryptText(envelope.iv, envelope.data, cryptoKey);
+            }
+            if (!currentPin) {
+                throw new Error('Brak aktywnego PIN-u do odszyfrowania danych.');
+            }
+            const saltBytes = envSalt ? fromB64(envSalt) : new TextEncoder().encode(KEY_SALT);
+            const key = await deriveKey(currentPin, saltBytes);
+            return decryptText(envelope.iv, envelope.data, key);
+        }
+
         function hasPin() {
             try { return !!localStorage.getItem(PIN_STORAGE_KEY); } catch (err) { return false; }
         }
 
+        async function createPinBundle(pin) {
+            const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+            const saltB64 = toB64(saltBytes);
+            const key = await deriveKey(pin, saltBytes);
+            const envelope = await encryptText(PIN_MARKER, key, saltB64);
+            return { key, saltB64, rawVerifier: JSON.stringify(envelope) };
+        }
+
         async function savePinVerifier(pin) {
-            const key = await deriveKey(pin);
-            const envelope = await encryptText(PIN_MARKER, key);
-            localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify(envelope));
-            return key;
+            const bundle = await createPinBundle(pin);
+            localStorage.setItem(PIN_STORAGE_KEY, bundle.rawVerifier);
+            return bundle;
         }
 
         async function verifyPin(pin) {
             const raw = localStorage.getItem(PIN_STORAGE_KEY);
-            if (!raw) return false;
+            if (!raw) return null;
             const envelope = JSON.parse(raw);
-            const key = await deriveKey(pin);
+            const saltB64 = (typeof envelope.salt === 'string' && envelope.salt) ? envelope.salt : null;
+            const saltBytes = saltB64 ? fromB64(saltB64) : new TextEncoder().encode(KEY_SALT);
+            const key = await deriveKey(pin, saltBytes);
             try {
                 const value = await decryptText(envelope.iv, envelope.data, key);
-                return value === PIN_MARKER;
+                if (value !== PIN_MARKER) return null;
+                return { key, saltB64 };
             } catch (err) {
-                return false;
+                return null;
             }
         }
 
@@ -771,10 +1019,40 @@
         function lockApp() {
             if (!unlocked || pinSetupMode) return;
             clearTimeout(autoLockTimer);
+            const hadPendingSync = !!autoPushTimer;
             clearTimeout(autoPushTimer);
+            autoPushTimer = null;
+
+            // Jeżeli była zaplanowana wysyłka, spróbuj ją jeszcze wysłać ze snapshotem sprzed czyszczenia pamięci
+            if (hadPendingSync && settings.autoSync && loadDriveSyncUrl() && cryptoKey) {
+                syncToDrive(true, {
+                    payloadJson: JSON.stringify(tasksData),
+                    key: cryptoKey,
+                    saltB64: cryptoSaltB64,
+                    seqAtStart: localMutationSeq
+                });
+            }
+
+            sessionToken++;
             cryptoKey = null;
+            cryptoSaltB64 = null;
+            currentPin = null;
             unlocked = false;
-            document.getElementById('settingsModal').classList.add('hidden');
+            tasksData = {};
+            editingTaskId = null;
+            editingTaskKey = null;
+            pendingDeleteId = null;
+
+            // Wyczyść wrażliwe dane z DOM pod ekranem blokady
+            ['taskList', 'undatedTaskList', 'calendarGrid', 'selectedHolidays'].forEach(id => {
+                document.getElementById(id).innerHTML = '';
+            });
+            document.getElementById('selectedDateLabel').textContent = '';
+            document.getElementById('taskCountBadge').textContent = '';
+            document.getElementById('undatedCountBadge').textContent = '';
+
+            resetDragOverlay();
+            closeAllModals();
             showLockScreen();
         }
 
@@ -787,34 +1065,46 @@
             e.preventDefault();
             const pin = document.getElementById('pinInput').value;
             const errEl = document.getElementById('pinError');
+            const submitBtn = document.getElementById('pinSubmitBtn');
             errEl.textContent = '';
             if (!/^\d{4,12}$/.test(pin)) {
                 errEl.textContent = 'PIN musi składać się z 4–12 cyfr.';
                 return;
             }
-            if (pinSetupMode) {
-                const confirm = document.getElementById('pinConfirmInput').value;
-                if (pin !== confirm) {
-                    errEl.textContent = 'PIN-y nie są identyczne.';
-                    return;
+            submitBtn.disabled = true;
+            try {
+                if (pinSetupMode) {
+                    const confirm = document.getElementById('pinConfirmInput').value;
+                    if (pin !== confirm) {
+                        errEl.textContent = 'PIN-y nie są identyczne.';
+                        return;
+                    }
+                    const bundle = await savePinVerifier(pin);
+                    cryptoKey = bundle.key;
+                    cryptoSaltB64 = bundle.saltB64;
+                    currentPin = pin;
+                    pinSetupMode = false;
+                    await initAppAfterUnlock();
+                    document.getElementById('lockScreen').classList.add('hidden');
+                    document.getElementById('pinInput').value = '';
+                    document.getElementById('pinConfirmInput').value = '';
+                    showToast('PIN ustawiony. Zadania są szyfrowane.', 'success');
+                } else {
+                    const verified = await verifyPin(pin);
+                    if (!verified) {
+                        errEl.textContent = 'Nieprawidłowy PIN.';
+                        document.getElementById('pinInput').select();
+                        return;
+                    }
+                    cryptoKey = verified.key;
+                    cryptoSaltB64 = verified.saltB64;
+                    currentPin = pin;
+                    await initAppAfterUnlock();
+                    document.getElementById('lockScreen').classList.add('hidden');
+                    document.getElementById('pinInput').value = '';
                 }
-                cryptoKey = await savePinVerifier(pin);
-                pinSetupMode = false;
-                await initAppAfterUnlock();
-                document.getElementById('lockScreen').classList.add('hidden');
-                document.getElementById('pinInput').value = '';
-                document.getElementById('pinConfirmInput').value = '';
-                showToast('PIN ustawiony. Zadania są szyfrowane.', 'success');
-            } else {
-                if (!(await verifyPin(pin))) {
-                    errEl.textContent = 'Nieprawidłowy PIN.';
-                    document.getElementById('pinInput').select();
-                    return;
-                }
-                cryptoKey = await deriveKey(pin);
-                await initAppAfterUnlock();
-                document.getElementById('lockScreen').classList.add('hidden');
-                document.getElementById('pinInput').value = '';
+            } finally {
+                submitBtn.disabled = false;
             }
         }
 
@@ -841,31 +1131,83 @@
         async function handlePinChange(e) {
             e.preventDefault();
             const errEl = document.getElementById('pinChangeError');
+            const submitBtn = document.getElementById('pinChangeSubmitBtn');
             errEl.textContent = '';
             const oldPin = document.getElementById('pinOldInput').value;
             const newPin = document.getElementById('pinNewInput').value;
             const confirm = document.getElementById('pinNewConfirmInput').value;
-            if (!(await verifyPin(oldPin))) {
-                errEl.textContent = 'Nieprawidłowy obecny PIN.';
-                return;
+
+            submitBtn.disabled = true;
+            try {
+                const verifiedOld = await verifyPin(oldPin);
+                if (!verifiedOld) {
+                    errEl.textContent = 'Nieprawidłowy obecny PIN.';
+                    return;
+                }
+                if (!/^\d{4,12}$/.test(newPin)) {
+                    errEl.textContent = 'Nowy PIN musi składać się z 4–12 cyfr.';
+                    return;
+                }
+                if (newPin !== confirm) {
+                    errEl.textContent = 'Nowe PIN-y nie są identyczne.';
+                    return;
+                }
+
+                clearTimeout(autoPushTimer);
+                autoPushTimer = null;
+                await saveChain;
+
+                // Najpierw zaszyfruj dane nowym kluczem w pamięci, potem zapisz atomowo z rollbackiem
+                const bundle = await createPinBundle(newPin);
+                const payloadJson = JSON.stringify(tasksData);
+                const newTasksEnvelope = JSON.stringify(await encryptText(payloadJson, bundle.key, bundle.saltB64));
+                const prevTasksRaw = localStorage.getItem(STORAGE_KEY);
+                const prevPinRaw = localStorage.getItem(PIN_STORAGE_KEY);
+
+                try {
+                    localStorage.setItem(STORAGE_KEY, newTasksEnvelope);
+                    localStorage.setItem(PIN_STORAGE_KEY, bundle.rawVerifier);
+                } catch (err) {
+                    if (prevTasksRaw !== null) localStorage.setItem(STORAGE_KEY, prevTasksRaw);
+                    else localStorage.removeItem(STORAGE_KEY);
+                    if (prevPinRaw !== null) localStorage.setItem(PIN_STORAGE_KEY, prevPinRaw);
+                    else localStorage.removeItem(PIN_STORAGE_KEY);
+                    errEl.textContent = 'Nie udało się zapisać nowych danych w pamięci przeglądarki.';
+                    return;
+                }
+
+                cryptoKey = bundle.key;
+                cryptoSaltB64 = bundle.saltB64;
+                currentPin = newPin;
+                setDirtyLocalChanges(true);
+
+                const hasDriveUrl = !!loadDriveSyncUrl();
+                let driveOk = true;
+                if (hasDriveUrl) {
+                    driveOk = await syncToDrive(true, {
+                        payloadJson,
+                        key: bundle.key,
+                        saltB64: bundle.saltB64,
+                        seqAtStart: localMutationSeq
+                    });
+                } else {
+                    setDirtyLocalChanges(false);
+                }
+
+                closePinChange();
+                if (hasDriveUrl && !driveOk) {
+                    showToast('PIN zmieniony lokalnie, ale nie udało się zaktualizować Dysku. Kliknij „Zapisz na Dysk”, gdy wrócisz online.', 'error');
+                } else {
+                    showToast('PIN zmieniony, dane ponownie zaszyfrowane.', 'success');
+                }
+            } finally {
+                submitBtn.disabled = false;
             }
-            if (!/^\d{4,12}$/.test(newPin)) {
-                errEl.textContent = 'Nowy PIN musi składać się z 4–12 cyfr.';
-                return;
-            }
-            if (newPin !== confirm) {
-                errEl.textContent = 'Nowe PIN-y nie są identyczne.';
-                return;
-            }
-            cryptoKey = await savePinVerifier(newPin);
-            await saveTasksToStorage();
-            await syncToDrive(true);
-            closePinChange();
-            showToast('PIN zmieniony, dane ponownie zaszyfrowane.', 'success');
         }
 
         async function initAppAfterUnlock() {
             unlocked = true;
+            sessionToken++;
             if (!listenersInstalled) {
                 setupEventListeners();
                 setupRecurringListeners();
@@ -875,6 +1217,7 @@
             tasksData = await loadTasksFromStorage();
             renderCalendar();
             renderTasks();
+            renderUndatedTasks();
             resetAutoLock();
             if (settings.autoSync && loadDriveSyncUrl()) {
                 syncFromDrive(true);
@@ -888,7 +1231,7 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && parsed.enc) {
-                        const json = await decryptText(parsed.iv, parsed.data);
+                        const json = await decryptEnvelope(parsed);
                         return normalizeTasksObject(JSON.parse(json));
                     }
                     return normalizeTasksObject(parsed); // migracja starego, jawnego zapisu
@@ -901,24 +1244,41 @@
         }
 
         let autoPushTimer = null;
-        let isApplyingRemoteData = false;
         let saveChain = Promise.resolve();
 
         function saveTasksToStorage(skipSync = false) {
+            // Zrób snapshot stanu i klucza od razu, aby blokada w trakcie zapisu nie wywołała błędu
+            const payloadJson = JSON.stringify(tasksData);
+            const keySnapshot = cryptoKey;
+            const saltSnapshot = cryptoSaltB64;
+
+            if (!skipSync) {
+                localMutationSeq++;
+                setDirtyLocalChanges(true);
+            }
+
             saveChain = saveChain.then(async () => {
+                if (!keySnapshot) return;
                 try {
-                    const envelope = await encryptText(JSON.stringify(tasksData));
+                    const envelope = await encryptText(payloadJson, keySnapshot, saltSnapshot);
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
                 } catch (err) {
                     console.warn('Błąd zapisu localStorage:', err);
                 }
                 // Przy włączonej auto-sync każda edycja trafia z powrotem do pliku na Dysku
-                if (!skipSync && settings.autoSync && loadDriveSyncUrl()) {
+                if (!skipSync && unlocked && settings.autoSync && loadDriveSyncUrl()) {
                     clearTimeout(autoPushTimer);
                     autoPushTimer = setTimeout(() => syncToDrive(true), 1200);
                 }
             });
             return saveChain;
+        }
+
+        function isValidDateKey(key) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+            const [y, m, d] = key.split('-').map(Number);
+            if (m < 1 || m > 12 || d < 1) return false;
+            return d <= new Date(y, m, 0).getDate();
         }
 
         // Normalize imported JSON so both ["task"] and [{text, done}] work seamlessly
@@ -927,14 +1287,30 @@
             if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
                 throw new Error('JSON musi być obiektem z datami jako kluczami.');
             }
-            for (const [dateKey, list] of Object.entries(obj)) {
-                if (!Array.isArray(list)) continue;
-                normalized[dateKey] = list.map((item, idx) => {
+            const entries = Object.entries(obj);
+            const usedIds = new Set();
+            let validKeysCount = 0;
+
+            for (const [dateKey, list] of entries) {
+                if (dateKey !== UNDATED_KEY && !isValidDateKey(dateKey)) continue;
+                if (!Array.isArray(list)) {
+                    throw new Error(`Pole „${dateKey}” musi być tablicą zadań.`);
+                }
+                validKeysCount++;
+                normalized[dateKey] = list.map((item) => {
+                    const assignId = (rawId) => {
+                        let candidate = (typeof rawId === 'string' || (typeof rawId === 'number' && Number.isFinite(rawId)))
+                            ? String(rawId)
+                            : '';
+                        if (!candidate || usedIds.has(candidate)) candidate = genTaskId();
+                        usedIds.add(candidate);
+                        return candidate;
+                    };
                     if (typeof item === 'string') {
-                        return { id: Date.now() + idx + Math.random(), text: item, done: false };
+                        return { id: assignId(null), text: item, done: false };
                     } else if (item && typeof item === 'object') {
                         const task = {
-                            id: item.id || (Date.now() + idx + Math.random()),
+                            id: assignId(item.id),
                             text: String(item.text || ''),
                             done: Boolean(item.done)
                         };
@@ -943,6 +1319,10 @@
                     }
                     return null;
                 }).filter(Boolean);
+            }
+
+            if (entries.length > 0 && validKeysCount === 0) {
+                throw new Error('Plik JSON nie zawiera żadnych prawidłowych dat (RRRR-MM-DD) ani listy __todo__.');
             }
             return normalized;
         }
@@ -1197,6 +1577,16 @@
                 return;
             }
             saveDriveSyncUrl(url);
+
+            // Nie nadpisuj automatycznie lokalnych zmian, które nie zostały jeszcze wysłane
+            if (silent && hasDirtyLocalChanges()) {
+                setSyncStatus('Masz niewysłane zmiany lokalne — pominięto automatyczne pobranie z Dysku.');
+                showToast('Masz niewysłane zmiany lokalne — użyj „Zapisz na Dysk” lub „Pobierz z Dysku”.', 'info');
+                return;
+            }
+
+            const myToken = sessionToken;
+            const mutationBeforeFetch = localMutationSeq;
             setSyncStatus('Pobieranie z Dysku Google...');
             try {
                 const response = await fetch(url, { method: 'GET', cache: 'no-store' });
@@ -1204,11 +1594,17 @@
                 const parsed = parseSyncResponse(await response.text());
                 if (parsed && parsed.error) throw new Error(parsed.error);
 
+                if (!unlocked || myToken !== sessionToken) return;
+                if (silent && localMutationSeq !== mutationBeforeFetch) {
+                    setSyncStatus('Wykryto lokalną zmianę w trakcie pobierania — zachowano Twoje dane.');
+                    return;
+                }
+
                 let remoteTasks;
                 let needsMigration = false;
                 if (parsed && parsed.enc) {
                     try {
-                        remoteTasks = normalizeTasksObject(JSON.parse(await decryptText(parsed.iv, parsed.data)));
+                        remoteTasks = normalizeTasksObject(JSON.parse(await decryptEnvelope(parsed)));
                     } catch (err) {
                         throw new Error('Nie udało się odszyfrować pliku z Dysku — inny PIN niż ten, którym został zaszyfrowany?');
                     }
@@ -1218,25 +1614,31 @@
                     needsMigration = true;
                 }
 
+                if (!unlocked || myToken !== sessionToken) return;
+                if (silent && localMutationSeq !== mutationBeforeFetch) return;
+
                 // Pierwsze uruchomienie: Dysk jest pusty, a lokalnie są zadania
                 // -> nie nadpisuj lokalnych danych pustym plikiem, tylko wgraj je na Dysk
                 const hasAnyTasks = (data) => Object.values(data || {})
                     .some(list => Array.isArray(list) && list.length > 0);
                 if (silent && !hasAnyTasks(remoteTasks) && hasAnyTasks(tasksData)) {
-                    await syncToDrive(true);
-                    setSyncStatus('Pierwsza synchronizacja: wgrano zaszyfrowane zadania na Dysk.');
+                    const ok = await syncToDrive(true);
+                    if (ok) setSyncStatus('Pierwsza synchronizacja: wgrano zaszyfrowane zadania na Dysk.');
                     return;
                 }
-                isApplyingRemoteData = true;
-                try {
-                    tasksData = remoteTasks;
-                    await saveTasksToStorage(true);
-                } finally {
-                    isApplyingRemoteData = false;
-                }
+
+                clearTimeout(autoPushTimer);
+                autoPushTimer = null;
+                tasksData = remoteTasks;
+                editingTaskId = null;
+                editingTaskKey = null;
+                await saveTasksToStorage(true);
+                setDirtyLocalChanges(false);
+
                 if (needsMigration) await syncToDrive(true);
                 renderCalendar();
                 renderTasks();
+                renderUndatedTasks();
                 setSyncStatus(`Ostatnie pobranie: ${new Date().toLocaleTimeString('pl-PL')}`);
                 if (!silent) showToast('Pobrano najnowsze zadania z Dysku Google.', 'success');
             } catch (err) {
@@ -1246,12 +1648,18 @@
             }
         }
 
-        async function syncToDrive(silent = false) {
+        async function syncToDrive(silent = false, snapshot = null) {
             const url = getSyncUrl();
             if (!url) {
                 if (!silent) showToast('Wklej najpierw adres webhooka w ustawieniach.', 'error');
-                return;
+                return false;
             }
+            const payloadJson = snapshot ? snapshot.payloadJson : JSON.stringify(tasksData);
+            const key = snapshot ? snapshot.key : cryptoKey;
+            const saltB64 = snapshot ? snapshot.saltB64 : cryptoSaltB64;
+            const seqAtStart = snapshot ? snapshot.seqAtStart : localMutationSeq;
+            if (!key) return false;
+
             saveDriveSyncUrl(url);
             if (!silent) setSyncStatus('Zapisywanie na Dysk Google...');
             try {
@@ -1260,19 +1668,24 @@
                     // text/plain zamiast application/json: unika preflight OPTIONS,
                     // którego Google Apps Script nie obsługuje poprawnie
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify(await encryptText(JSON.stringify(tasksData)))
+                    body: JSON.stringify(await encryptText(payloadJson, key, saltB64))
                 });
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const result = parseSyncResponse(await response.text());
                 if (result && (result.error || result.ok === false)) {
                     throw new Error(result.error || 'Błąd zapisu po stronie skryptu');
                 }
+                if (localMutationSeq === seqAtStart) {
+                    setDirtyLocalChanges(false);
+                }
                 setSyncStatus(`Ostatni zapis: ${new Date().toLocaleTimeString('pl-PL')}`);
                 if (!silent) showToast('Zapisano zadania na Dysku Google.', 'success');
+                return true;
             } catch (err) {
                 console.error('Błąd zapisu na Dysk:', err);
                 setSyncStatus(`Nie udało się zapisać: ${syncErrorMessage(err)}`);
                 if (!silent) showToast('Nie udało się zapisać zadań na Dysku Google.', 'error');
+                return false;
             }
         }
 
@@ -1282,6 +1695,14 @@
             const label = document.getElementById('monthYearLabel');
             label.textContent = `${MONTHS_PL[currentMonth]} ${currentYear}`;
             grid.innerHTML = '';
+
+            if (pendingCalendarAnim) {
+                const animClass = pendingCalendarAnim;
+                pendingCalendarAnim = '';
+                grid.classList.remove('calendar-slide-next', 'calendar-slide-prev');
+                void grid.offsetWidth;
+                grid.classList.add(animClass);
+            }
 
             const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
             // Convert JS Sunday=0 to Monday=0 .. Sunday=6
@@ -1386,7 +1807,7 @@
             });
         }
 
-        function changeMonth(delta) {
+        function changeMonth(delta, animate = false) {
             currentMonth += delta;
             if (currentMonth < 0) {
                 currentMonth = 11;
@@ -1394,6 +1815,9 @@
             } else if (currentMonth > 11) {
                 currentMonth = 0;
                 currentYear++;
+            }
+            if (animate) {
+                pendingCalendarAnim = delta > 0 ? 'calendar-slide-next' : 'calendar-slide-prev';
             }
             renderCalendar();
         }
@@ -1403,73 +1827,85 @@
             currentYear = now.getFullYear();
             currentMonth = now.getMonth();
             selectedDate = formatDateKey(currentYear, currentMonth, now.getDate());
+            editingTaskId = null;
+            editingTaskKey = null;
             renderCalendar();
             renderTasks();
         }
 
         function selectDate(year, month, day) {
+            if (Date.now() < suppressCalendarClickUntil) return;
             selectedDate = formatDateKey(year, month, day);
             if (month !== currentMonth || year !== currentYear) {
                 currentYear = year;
                 currentMonth = month;
             }
             editingTaskId = null;
+            editingTaskKey = null;
             renderCalendar();
             renderTasks();
         }
 
         // --- Task List Management ---
-        function renderTasks() {
-            const listEl = document.getElementById('taskList');
-            const dateLabel = document.getElementById('selectedDateLabel');
-            const badge = document.getElementById('taskCountBadge');
-
-            dateLabel.textContent = formatDatePolish(selectedDate);
-            renderSelectedHolidays();
-            const tasks = tasksData[selectedDate] || [];
-
-            // Polish pluralization
-            const count = tasks.length;
+        function formatTaskCountBadge(count) {
             let word = 'zadań';
             if (count === 1) word = 'zadanie';
             else if (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)) word = 'zadania';
-            badge.textContent = `${count} ${word}`;
+            return `${count} ${word}`;
+        }
 
+        function handleTaskListClick(e) {
+            const target = e.target.closest('[data-action]');
+            if (!target) return;
+            const action = target.dataset.action;
+            const id = target.dataset.id;
+            const scopeKey = target.dataset.scope;
+            if (action === 'toggle') toggleTask(id, scopeKey);
+            else if (action === 'edit') startTaskEdit(id, scopeKey);
+            else if (action === 'delete') deleteTask(id, scopeKey);
+            else if (action === 'save-edit') saveTaskEdit(id, scopeKey);
+            else if (action === 'cancel-edit') cancelTaskEdit();
+        }
+
+        function renderTaskItems(listEl, tasks, scopeKey, emptyMessage) {
             listEl.innerHTML = '';
 
             if (tasks.length === 0) {
                 listEl.innerHTML = `
                     <li class="text-center py-8 px-4 rounded-2xl border border-dashed border-borderSubtle text-gray-500 text-sm">
-                        Brak zadań na ten dzień. Dodaj pierwsze zadanie poniżej!
+                        ${escapeHtml(emptyMessage)}
                     </li>
                 `;
                 return;
             }
 
             tasks.forEach(task => {
+                const taskId = String(task.id);
+                const safeId = escapeHtml(taskId);
+                const safeScope = escapeHtml(scopeKey);
                 const li = document.createElement('li');
                 li.className = 'group flex items-center gap-3 bg-[#141414] hover:bg-[#191919] border border-borderSubtle rounded-xl px-3.5 py-2.5 transition animate-fade-in';
 
-                if (editingTaskId === task.id) {
+                if (editingTaskId === taskId && editingTaskKey === scopeKey) {
                     li.innerHTML = `
-                        <input type="text" id="editInput-${task.id}" value="${escapeHtml(task.text)}"
+                        <input type="text" value="${escapeHtml(task.text)}"
                             class="flex-1 bg-bgCard border border-accent rounded-lg px-2.5 py-1 text-sm text-white outline-none">
-                        <button onclick="saveTaskEdit(${task.id})" class="text-xs font-semibold text-accent hover:text-accentHover px-2 py-1">Zapisz</button>
-                        <button onclick="cancelTaskEdit()" class="text-xs text-gray-400 hover:text-white px-2 py-1">Anuluj</button>
+                        <button type="button" data-action="save-edit" data-id="${safeId}" data-scope="${safeScope}" class="text-xs font-semibold text-accent hover:text-accentHover px-2 py-1">Zapisz</button>
+                        <button type="button" data-action="cancel-edit" data-id="${safeId}" data-scope="${safeScope}" class="text-xs text-gray-400 hover:text-white px-2 py-1">Anuluj</button>
                     `;
-                    setTimeout(() => {
-                        const input = document.getElementById(`editInput-${task.id}`);
-                        if (input) {
-                            input.focus();
-                            input.addEventListener('keydown', (e) => {
-                                if (e.key === 'Enter') saveTaskEdit(task.id);
-                                if (e.key === 'Escape') cancelTaskEdit();
-                            });
-                        }
-                    }, 10);
+                    listEl.appendChild(li);
+                    const input = li.querySelector('input');
+                    if (input) {
+                        input.focus();
+                        input.setSelectionRange(input.value.length, input.value.length);
+                        input.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter') saveTaskEdit(taskId, scopeKey);
+                            if (e.key === 'Escape') cancelTaskEdit();
+                        });
+                    }
                 } else {
                     li.innerHTML = `
-                        <button onclick="toggleTask(${task.id})" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                        <button type="button" data-action="toggle" data-id="${safeId}" data-scope="${safeScope}" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
                             task.done
                                 ? 'bg-accent border-accent text-black'
                                 : 'border-gray-500 hover:border-accent text-transparent'
@@ -1478,7 +1914,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
                             </svg>
                         </button>
-                        <span onclick="toggleTask(${task.id})" class="flex-1 text-sm sm:text-[15px] cursor-pointer select-none transition ${
+                        <span data-action="toggle" data-id="${safeId}" data-scope="${safeScope}" class="flex-1 text-sm sm:text-[15px] cursor-pointer select-none transition ${
                             task.done ? 'line-through text-gray-500' : 'text-gray-100'
                         }">${escapeHtml(task.text)}</span>
                         ${task.series ? `
@@ -1487,21 +1923,49 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                         </svg>` : ''}
                         <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                            <button onclick="startTaskEdit(${task.id})" title="Edytuj" class="p-1.5 rounded-lg text-gray-400 hover:text-accent hover:bg-white/5 transition">
+                            <button type="button" data-action="edit" data-id="${safeId}" data-scope="${safeScope}" title="Edytuj" class="p-1.5 rounded-lg text-gray-400 hover:text-accent hover:bg-white/5 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
                                 </svg>
                             </button>
-                            <button onclick="deleteTask(${task.id})" title="Usuń" class="p-1.5 rounded-lg text-gray-400 hover:text-rose-400 hover:bg-white/5 transition">
+                            <button type="button" data-action="delete" data-id="${safeId}" data-scope="${safeScope}" title="Usuń" class="p-1.5 rounded-lg text-gray-400 hover:text-rose-400 hover:bg-white/5 transition">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                 </svg>
                             </button>
                         </div>
                     `;
+                    listEl.appendChild(li);
                 }
-                listEl.appendChild(li);
             });
+        }
+
+        function renderTasks() {
+            const listEl = document.getElementById('taskList');
+            const dateLabel = document.getElementById('selectedDateLabel');
+            const badge = document.getElementById('taskCountBadge');
+
+            dateLabel.textContent = formatDatePolish(selectedDate);
+            renderSelectedHolidays();
+            const tasks = tasksData[selectedDate] || [];
+            badge.textContent = formatTaskCountBadge(tasks.length);
+            renderTaskItems(listEl, tasks, selectedDate, 'Brak zadań na ten dzień. Dodaj pierwsze zadanie poniżej!');
+        }
+
+        function renderUndatedTasks() {
+            const listEl = document.getElementById('undatedTaskList');
+            const badge = document.getElementById('undatedCountBadge');
+            const tasks = tasksData[UNDATED_KEY] || [];
+            badge.textContent = formatTaskCountBadge(tasks.length);
+            renderTaskItems(listEl, tasks, UNDATED_KEY, 'Brak zadań bez daty. Dopisz rzeczy do zrobienia później.');
+        }
+
+        function renderScope(scopeKey) {
+            if (scopeKey === UNDATED_KEY) renderUndatedTasks();
+            else {
+                renderCalendar();
+                renderTasks();
+            }
         }
 
         function addTask(text) {
@@ -1509,7 +1973,7 @@
                 tasksData[selectedDate] = [];
             }
             tasksData[selectedDate].push({
-                id: Date.now() + Math.random(),
+                id: genTaskId(),
                 text,
                 done: false
             });
@@ -1518,34 +1982,46 @@
             renderTasks();
         }
 
-        function toggleTask(id) {
-            const tasks = tasksData[selectedDate];
+        function addUndatedTask(text) {
+            if (!tasksData[UNDATED_KEY]) {
+                tasksData[UNDATED_KEY] = [];
+            }
+            tasksData[UNDATED_KEY].push({
+                id: genTaskId(),
+                text,
+                done: false
+            });
+            saveTasksToStorage();
+            renderUndatedTasks();
+        }
+
+        function toggleTask(id, scopeKey = selectedDate) {
+            const tasks = tasksData[scopeKey];
             if (!tasks) return;
-            const task = tasks.find(t => t.id === id);
+            const task = tasks.find(t => String(t.id) === String(id));
             if (task) {
                 task.done = !task.done;
                 saveTasksToStorage();
-                renderCalendar();
-                renderTasks();
+                renderScope(scopeKey);
             }
         }
 
-        function deleteTask(id) {
-            const tasks = tasksData[selectedDate];
+        function deleteTask(id, scopeKey = selectedDate) {
+            const tasks = tasksData[scopeKey];
             if (!tasks) return;
-            const task = tasks.find(t => t.id === id);
+            const task = tasks.find(t => String(t.id) === String(id));
             if (!task) return;
             // Zadanie z serii: zapytaj, co usunąć
-            if (task.series && countSeries(task.series) > 1) {
-                pendingDeleteId = id;
+            if (scopeKey !== UNDATED_KEY && task.series && countSeries(task.series) > 1) {
+                pendingDeleteId = String(task.id);
                 document.getElementById('seriesModalTask').textContent = `„${task.text}”`;
                 document.getElementById('seriesModal').classList.remove('hidden');
                 return;
             }
-            removeTasks(t => t.id === id);
+            removeTasks(t => String(t.id) === String(id));
         }
 
-        // Usuwa z wszystkich dni zadania spełniające warunek (predicate(task, dateKey))
+        // Usuwa z wszystkich dni (i listy bez daty) zadania spełniające warunek (predicate(task, dateKey))
         function removeTasks(predicate) {
             Object.keys(tasksData).forEach(key => {
                 tasksData[key] = tasksData[key].filter(t => !predicate(t, key));
@@ -1554,6 +2030,7 @@
             saveTasksToStorage();
             renderCalendar();
             renderTasks();
+            renderUndatedTasks();
         }
 
         function countSeries(series) {
@@ -1562,29 +2039,42 @@
             return n;
         }
 
-        function startTaskEdit(id) {
-            editingTaskId = id;
-            renderTasks();
+        function startTaskEdit(id, scopeKey = selectedDate) {
+            editingTaskId = String(id);
+            editingTaskKey = scopeKey;
+            renderScope(scopeKey);
         }
 
         function cancelTaskEdit() {
+            const prevKey = editingTaskKey;
             editingTaskId = null;
-            renderTasks();
+            editingTaskKey = null;
+            if (prevKey === UNDATED_KEY) renderUndatedTasks();
+            else renderTasks();
         }
 
-        function saveTaskEdit(id) {
-            const input = document.getElementById(`editInput-${id}`);
+        function saveTaskEdit(id, scopeKey = selectedDate) {
+            const listEl = scopeKey === UNDATED_KEY
+                ? document.getElementById('undatedTaskList')
+                : document.getElementById('taskList');
+            const input = listEl.querySelector('input[type="text"]');
             if (!input) return;
             const newText = input.value.trim();
-            if (!newText) return;
-            const tasks = tasksData[selectedDate];
-            const task = tasks.find(t => t.id === id);
+            if (!newText) {
+                showToast('Treść zadania nie może być pusta.', 'error');
+                input.focus();
+                return;
+            }
+            const tasks = tasksData[scopeKey];
+            const task = tasks && tasks.find(t => String(t.id) === String(id));
             if (task) {
                 task.text = newText;
                 saveTasksToStorage();
             }
             editingTaskId = null;
-            renderTasks();
+            editingTaskKey = null;
+            if (scopeKey === UNDATED_KEY) renderUndatedTasks();
+            else renderTasks();
         }
 
         // --- Zadania cykliczne ---
@@ -1744,6 +2234,7 @@
 
         function onRecurrenceFormChange(e) {
             const t = e.target;
+            if (t.id === 'recText') return;
             if (t.name === 'recFreq') {
                 $('recCount').value = REC_DEFAULT_COUNT[t.value];
                 if (t.value === 'weekly' && !recWeekdaysTouched) syncWeekdaysToStart();
@@ -1791,7 +2282,7 @@
             const series = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
             res.dates.forEach(key => {
                 if (!tasksData[key]) tasksData[key] = [];
-                tasksData[key].push({ id: Date.now() + Math.random(), text, done: false, series });
+                tasksData[key].push({ id: genTaskId(), text, done: false, series });
             });
             saveTasksToStorage();
 
@@ -1801,6 +2292,7 @@
             currentMonth = m;
             selectedDate = res.dates[0];
             editingTaskId = null;
+            editingTaskKey = null;
 
             const mainInput = $('newTaskInput');
             if (mainInput.value.trim() === text) mainInput.value = '';
@@ -1818,13 +2310,13 @@
         }
 
         function confirmSeriesDelete(mode) {
-            const task = (tasksData[selectedDate] || []).find(t => t.id === pendingDeleteId);
+            const task = (tasksData[selectedDate] || []).find(t => String(t.id) === String(pendingDeleteId));
             closeSeriesModal();
             if (!task) return;
             const series = task.series;
             const from = selectedDate;
             if (mode === 'one') {
-                removeTasks(t => t.id === task.id);
+                removeTasks(t => String(t.id) === String(task.id));
                 showToast('Usunięto zadanie.', 'success');
             } else if (mode === 'following') {
                 removeTasks((t, key) => t.series === series && key >= from);
@@ -1855,7 +2347,7 @@
         async function parseImportedTasks(text) {
             const parsed = JSON.parse(text);
             if (parsed && parsed.enc) {
-                return normalizeTasksObject(JSON.parse(await decryptText(parsed.iv, parsed.data)));
+                return normalizeTasksObject(JSON.parse(await decryptEnvelope(parsed)));
             }
             return normalizeTasksObject(parsed); // Obsługa starszych, jawnych plików
         }
@@ -1865,12 +2357,18 @@
             reader.onload = async (e) => {
                 try {
                     tasksData = await parseImportedTasks(e.target.result);
+                    editingTaskId = null;
+                    editingTaskKey = null;
                     saveTasksToStorage();
                     renderCalendar();
                     renderTasks();
+                    renderUndatedTasks();
                     showToast(`Wczytano zadania z pliku: ${file.name}`, 'success');
                 } catch (err) {
-                    showToast('Nieprawidłowy format lub błędny PIN dla tego pliku.', 'error');
+                    const msg = err instanceof SyntaxError
+                        ? 'Nieprawidłowa składnia pliku JSON.'
+                        : (err.message || 'Nieprawidłowy format lub błędny PIN dla tego pliku.');
+                    showToast(msg, 'error');
                 }
             };
             reader.onerror = () => {
@@ -1949,9 +2447,12 @@
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const text = await response.text();
                 tasksData = await parseImportedTasks(text);
+                editingTaskId = null;
+                editingTaskKey = null;
                 saveTasksToStorage();
                 renderCalendar();
                 renderTasks();
+                renderUndatedTasks();
                 closeDriveModal();
                 input.value = '';
                 showToast('Pomyślnie wczytano zadania z linku!', 'success');
@@ -1973,15 +2474,34 @@
             document.getElementById('formatModal').classList.add('hidden');
         }
 
-        function copyExampleJson() {
+        async function copyExampleJson() {
             const text = document.getElementById('exampleJsonPre').textContent;
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-            showToast('Skopiowano przykład JSON do schowka!', 'success');
+            let copied = false;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                } catch (err) {
+                    copied = false;
+                }
+            }
+            if (!copied) {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    copied = document.execCommand('copy');
+                } catch (err) {
+                    copied = false;
+                }
+                document.body.removeChild(textarea);
+            }
+            if (copied) showToast('Skopiowano przykład JSON do schowka!', 'success');
+            else showToast('Nie udało się skopiować — zaznacz tekst ręcznie.', 'error');
         }
 
         // --- Utilities ---
